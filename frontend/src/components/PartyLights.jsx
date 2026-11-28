@@ -2,8 +2,8 @@ import { useEffect } from "react";
 
 const COLORS = ["#00F0FF", "#FF2DD4", "#B8FF2D", "#FF8A2D", "#FFE83D"];
 const DESKTOP_SETTINGS = {
-  maxLights: 16,
-  interval: 360,
+  maxLights: 10,
+  interval: 520,
   minSize: 4,
   sizeRange: 7,
   minDuration: 7200,
@@ -11,8 +11,8 @@ const DESKTOP_SETTINGS = {
   maxOpacity: 0.34,
 };
 const MOBILE_SETTINGS = {
-  maxLights: 7,
-  interval: 920,
+  maxLights: 6,
+  interval: 1100,
   minSize: 3,
   sizeRange: 5,
   minDuration: 8200,
@@ -67,7 +67,7 @@ export default function PartyLights() {
       if (reduceMotionQuery.matches) return;
       const settings = mobileQuery.matches ? MOBILE_SETTINGS : DESKTOP_SETTINGS;
       spawn();
-      intervalId = setInterval(spawn, settings.interval);
+      intervalId = setInterval(() => { if (!document.hidden) spawn(); }, settings.interval);
     }
 
     start();

@@ -13,7 +13,6 @@ const ACCENT_HEX = {
 };
 
 function ServiceCard({ s, idx, onOpen }) {
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [visible, setVisible] = useState(false);
   const ref = useRef(null);
   const cardRef = useRef(null);
@@ -33,13 +32,21 @@ function ServiceCard({ s, idx, onOpen }) {
     return () => observer.disconnect();
   }, []);
 
-  const onMouseMove = (e) => {
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 14;
-    const y = ((e.clientY - rect.top) / rect.height - 0.5) * -14;
-    setTilt({ x, y });
+  const rafRef = useRef(0);
+  const applyTilt = (x, y) => {
+    if (cardRef.current) cardRef.current.style.transform = `perspective(800px) rotateX(${y}deg) rotateY(${x}deg)`;
   };
-  const onMouseLeave = () => setTilt({ x: 0, y: 0 });
+  const onMouseMove = (e) => {
+    const { clientX, clientY } = e;
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      if (!cardRef.current) return;
+      const rect = cardRef.current.getBoundingClientRect();
+      applyTilt(((clientX - rect.left) / rect.width - 0.5) * 14, ((clientY - rect.top) / rect.height - 0.5) * -14);
+    });
+  };
+  const onMouseLeave = () => { if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0; } applyTilt(0, 0); };
 
   const isSmoke = s.key === "smokegrill";
 
@@ -64,7 +71,6 @@ function ServiceCard({ s, idx, onOpen }) {
             ? "linear-gradient(135deg, #1a0500 0%, #2d0f00 50%, #0a0a0a 100%)"
             : "rgba(255,255,255,0.03)",
           borderColor: isSmoke ? "rgba(255,106,0,0.3)" : "rgba(255,255,255,0.1)",
-          transform: `perspective(800px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg)`,
           transition: "transform 180ms ease, box-shadow 320ms ease, border-color 320ms ease",
         }}
       >

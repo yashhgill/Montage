@@ -4,28 +4,30 @@ export default function CursorGlow() {
   const glowRef = useRef(null);
 
   useEffect(() => {
-    const isMobile = window.matchMedia("(max-width: 767px)").matches;
-    if (isMobile) return;
+    // Mouse only: skip phones, tablets and any touch-first device
+    if (window.matchMedia("(max-width: 767px)").matches || window.matchMedia("(pointer: coarse)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    let raf;
+    let raf = 0;
     let tx = -200, ty = -200, cx = -200, cy = -200;
 
-    const onMove = (e) => { tx = e.clientX; ty = e.clientY; };
-    window.addEventListener("pointermove", onMove);
-
+    // Only animate while the cursor is catching up, so an idle page does no work
     const tick = () => {
-      cx += (tx - cx) * 0.085;
-      cy += (ty - cy) * 0.085;
-      if (glowRef.current) {
-        glowRef.current.style.transform = `translate(${cx - 200}px, ${cy - 200}px)`;
-      }
-      raf = requestAnimationFrame(tick);
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      if (glowRef.current) glowRef.current.style.transform = `translate3d(${cx - 200}px, ${cy - 200}px, 0)`;
+      if (Math.abs(tx - cx) > 0.5 || Math.abs(ty - cy) > 0.5) raf = requestAnimationFrame(tick);
+      else raf = 0;
     };
-    raf = requestAnimationFrame(tick);
+    const onMove = (e) => {
+      tx = e.clientX; ty = e.clientY;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
 
     return () => {
       window.removeEventListener("pointermove", onMove);
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
     };
   }, []);
 
