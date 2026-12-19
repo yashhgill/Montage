@@ -4,6 +4,7 @@ import { trackPageview, initClickTracking } from "@/lib/analytics";
 import AdminAnalyticsPage from "@/pages/AdminAnalyticsPage";
 import { ImageOverridesProvider } from "@/context/ImageOverridesContext";
 import HomePage from "@/pages/HomePage";
+import EnquiryGate from "@/components/EnquiryGate";
 import BookingsPage from "@/pages/BookingsPage";
 import BookingSuccessPage from "@/pages/BookingSuccessPage";
 import AdminNewsletterPage from "@/pages/AdminNewsletterPage";
@@ -34,6 +35,7 @@ function App() {
     <BrowserRouter>
       <ImageOverridesProvider>
       <Tracker />
+      <EnquiryGate />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/bookings" element={<BookingsPage />} />

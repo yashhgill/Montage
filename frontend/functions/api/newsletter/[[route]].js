@@ -23,7 +23,10 @@ export async function onRequest(context) {
 
   try {
     if (method === "POST" && head === "subscribe") return handleSubscribe(request, env);
-    if (method === "POST" && head === "lead") return handleLead(request, env);
+    if (method === "POST" && head === "lead") return handleLead(request, env, context);
+    if (method === "POST" && head === "click") return handleClick(request, env);
+    if (method === "POST" && head === "admin" && sub === "chatted") return handleChatted(request, env);
+    if (method === "GET" && head === "admin" && sub === "enquiries") return handleEnquiriesList(request, env);
     if (method === "GET" && head === "admin" && sub === "leads") return handleLeadsList(request, env);
     if (method === "GET" && head === "admin" && sub === "list") return handleList(request, env);
     if (method === "POST" && head === "admin" && sub === "send") return handleSend(request, env);
@@ -57,43 +60,176 @@ async function handleSubscribe(request, env) {
 
 
 // ─── Lead capture (name + phone + email + consent) ──────────
-async function handleLead(request, env) {
+// Every website enquiry is stored as its own row (web_enquiries) with a short
+// reference code that is also put into the WhatsApp message, so the team can
+// match "Ref MTG-7K2P" in WhatsApp to the details captured here. Jojo is
+// emailed instantly. The older `leads` table still gets upserted (newsletter).
+const REF_RE = /^MTG-[A-Z0-9]{4,8}$/;
+const SOURCE_LABELS = {
+  website_contact: "Contact form",
+  hero_whatsapp: "Hero button (WhatsApp to Book)",
+  floating_whatsapp: "Floating WhatsApp button",
+  service_whatsapp: "Service card (WhatsApp)",
+  contact_phone: "Contact section phone link",
+};
+const clip = (v, n) => String(v || "").trim().slice(0, n);
+
+async function ensureEnquiryTable(env) {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS web_enquiries (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       ref TEXT, name TEXT, phone TEXT, email TEXT, event_type TEXT, message TEXT,
+       source TEXT, page TEXT, device TEXT, country TEXT, kind TEXT,
+       status TEXT DEFAULT 'new', notified INTEGER DEFAULT 0, chatted INTEGER DEFAULT 0, created_at TEXT
+     )`
+  ).run();
+}
+
+function deviceKind(request) {
+  return /mobile|android|iphone|ipad/i.test(request.headers.get("user-agent") || "") ? "mobile" : "desktop";
+}
+
+async function handleLead(request, env, context) {
   if (!(await rateLimit(env, request, "lead", 10, 600))) return json({ detail: "Too many requests. Please try again later." }, 429);
   let body;
   try { body = await request.json(); } catch { return json({ detail: "Invalid request" }, 400); }
-  const name = String(body.name || "").trim();
-  const email = String(body.email || "").trim().toLowerCase();
-  const phone = String(body.phone || "").trim();
+  const name = clip(body.name, 80);
+  const email = clip(body.email, 120).toLowerCase();
+  const phone = clip(body.phone, 30);
   const consent = !!body.consent;
-  const source = String(body.source || "website").trim();
-  const eventType = String(body.event_type || "").trim();
-  const message = String(body.message || "").trim();
+  const source = clip(body.source || "website", 40);
+  const eventType = clip(body.event_type, 80);
+  const message = clip(body.message, 1500);
+  const page = clip(body.page, 120);
+  const ref = REF_RE.test(String(body.ref || "")) ? String(body.ref) : "MTG-" + randomString(5, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
 
   if (!name) return json({ detail: "Please enter your name" }, 400);
   if (!phone || phone.replace(/[^0-9]/g, "").length < 8) return json({ detail: "Please enter a valid phone number" }, 400);
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return json({ detail: "Please enter a valid email" }, 400);
   if (!consent) return json({ detail: "Please tick the consent box so we can contact you" }, 400);
 
+  const now = new Date().toISOString();
+  const country = (request.cf && request.cf.country) || "";
+  let rowId = null;
   try {
+    await ensureEnquiryTable(env);
+    const existing = await env.DB.prepare(`SELECT id FROM web_enquiries WHERE ref = ? LIMIT 1`).bind(ref).first();
+    if (existing) {
+      await env.DB.prepare(
+        `UPDATE web_enquiries SET name=?, phone=?, email=?, event_type=?, message=?, kind='lead', status='new' WHERE id=?`
+      ).bind(name, phone, email, eventType, message, existing.id).run();
+      rowId = existing.id;
+    } else {
+      const r = await env.DB.prepare(
+        `INSERT INTO web_enquiries (ref, name, phone, email, event_type, message, source, page, device, country, kind, status, notified, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'lead', 'new', 0, ?)`
+      ).bind(ref, name, phone, email, eventType, message, source, page, deviceKind(request), country, now).run();
+      rowId = r && r.meta && r.meta.last_row_id;
+    }
+
+    // keep the legacy leads table + newsletter list in step
     await env.DB.prepare(
       `INSERT INTO leads (phone, name, email, consent, source, event_type, message, status, created_at)
        VALUES (?, ?, ?, 1, ?, ?, ?, 'new', ?)
        ON CONFLICT(phone) DO UPDATE SET name=excluded.name, email=excluded.email, consent=1,
          source=excluded.source, event_type=excluded.event_type, message=excluded.message`
-    ).bind(phone, name, email, source, eventType, message, new Date().toISOString()).run();
-
-    // if they also gave an email, add them to the newsletter list too
+    ).bind(phone, name, email, source, eventType, message, now).run();
     if (email) {
       await env.DB.prepare(
         `INSERT INTO newsletter_subscribers (email, name, status, created_at)
          VALUES (?, ?, 'active', ?)
          ON CONFLICT(email) DO UPDATE SET status='active', name=excluded.name`
-      ).bind(email, name, new Date().toISOString()).run();
+      ).bind(email, name, now).run();
     }
   } catch (e) {
     return json({ detail: "Could not save right now. Please try again." }, 500);
   }
-  return json({ ok: true, message: "Thank you! We'll be in touch soon." });
+
+  // Tell Jojo straight away (doesn't delay the visitor)
+  const notify = notifyNewEnquiry(env, { ref, name, phone, email, eventType, message, source, page, country, device: deviceKind(request), now, rowId });
+  if (context && context.waitUntil) context.waitUntil(notify); else await notify;
+
+  return json({ ok: true, ref, message: "Thank you! We'll be in touch soon." });
+}
+
+// Funnel logging. action "open" = they clicked a WhatsApp button (row created);
+// "skip" = they went straight to WhatsApp without giving details.
+async function handleClick(request, env) {
+  if (!(await rateLimit(env, request, "click", 60, 600))) return json({ ok: true });
+  let body;
+  try { body = await request.json(); } catch { return json({ detail: "Invalid request" }, 400); }
+  const ref = REF_RE.test(String(body.ref || "")) ? String(body.ref) : "";
+  if (!ref) return json({ detail: "Bad ref" }, 400);
+  const action = body.action === "skip" ? "skip" : "open";
+  try {
+    await ensureEnquiryTable(env);
+    const existing = await env.DB.prepare(`SELECT id, kind FROM web_enquiries WHERE ref = ? LIMIT 1`).bind(ref).first();
+    if (existing) {
+      if (action === "skip" && existing.kind !== "lead") await env.DB.prepare(`UPDATE web_enquiries SET kind='skip', status='skipped' WHERE id=?`).bind(existing.id).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO web_enquiries (ref, name, phone, email, event_type, message, source, page, device, country, kind, status, notified, created_at)
+         VALUES (?, '', '', '', ?, '', ?, ?, ?, ?, ?, ?, 0, ?)`
+      ).bind(ref, clip(body.event_type, 80), clip(body.source || "website", 40), clip(body.page, 120), deviceKind(request),
+        (request.cf && request.cf.country) || "", action === "skip" ? "skip" : "click", action === "skip" ? "skipped" : "click_only", new Date().toISOString()).run();
+    }
+  } catch { /* non-critical */ }
+  return json({ ok: true });
+}
+
+// Admin: tick a ref once Jojo sees "Ref MTG-XXXX" in a WhatsApp chat
+async function handleChatted(request, env) {
+  if (!await checkAdmin(request, env)) return json({ detail: "Unauthorized" }, 401);
+  let body;
+  try { body = await request.json(); } catch { return json({ detail: "Invalid request" }, 400); }
+  const ref = String(body.ref || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!REF_RE.test(ref)) return json({ detail: "That doesn't look like a code (example: MTG-7K2P)" }, 400);
+  await ensureEnquiryTable(env);
+  const r = await env.DB.prepare(`UPDATE web_enquiries SET chatted=? WHERE ref=?`).bind(body.chatted === false ? 0 : 1, ref).run();
+  if (!r.meta || !r.meta.changes) return json({ detail: "No website click found with that code" }, 404);
+  return json({ ok: true });
+}
+
+const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function notifyNewEnquiry(env, e) {
+  try {
+    if (!env.GOOGLE_REFRESH_TOKEN || !env.GMAIL_SENDER) return;
+    const to = env.LEAD_NOTIFY_EMAIL || env.GMAIL_SENDER;
+    const token = await getGoogleAccessToken(env);
+    const digits = e.phone.replace(/[^0-9]/g, "");
+    const wa = "https://wa.me/" + (digits.startsWith("0") ? "6" + digits : digits);
+    const when = new Date(e.now).toLocaleString("en-GB", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" });
+    const row = (k, v) => v ? `<tr><td style="padding:6px 12px 6px 0;color:#777;white-space:nowrap">${k}</td><td style="padding:6px 0;color:#111"><b>${esc(v)}</b></td></tr>` : "";
+    const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px">
+<h2 style="margin:0 0 4px">New website enquiry</h2>
+<p style="margin:0 0 14px;color:#555">This person came from <b>montageevents.my</b>. Their WhatsApp message will contain <b>Ref ${esc(e.ref)}</b>.</p>
+<table style="border-collapse:collapse;font-size:14px">
+${row("Name", e.name)}${row("Phone", e.phone)}${row("Email", e.email)}${row("Event", e.eventType)}${row("Details", e.message)}
+${row("Ref", e.ref)}${row("Came from", SOURCE_LABELS[e.source] || e.source)}${row("Page", e.page)}${row("Device", e.device)}${row("Country", e.country)}${row("Time (MYT)", when)}
+</table>
+<p style="margin:18px 0 0"><a href="${wa}" style="background:#25D366;color:#000;padding:10px 18px;border-radius:20px;text-decoration:none;font-weight:bold">WhatsApp ${esc(e.name)}</a></p>
+</div>`;
+    const ok = await sendGmail(env, token, {
+      to,
+      subject: `New website enquiry: ${e.name}${e.eventType ? " – " + e.eventType : ""} (${e.ref})`,
+      html,
+    });
+    if (ok && e.rowId) await env.DB.prepare(`UPDATE web_enquiries SET notified=1 WHERE id=?`).bind(e.rowId).run();
+  } catch (err) {
+    console.error("enquiry notify", err.message);
+  }
+}
+
+// ─── Admin: website enquiries (leads + anonymous WhatsApp clicks) ──
+async function handleEnquiriesList(request, env) {
+  if (!await checkAdmin(request, env)) return json({ detail: "Unauthorized" }, 401);
+  await ensureEnquiryTable(env);
+  const { results } = await env.DB.prepare(
+    `SELECT ref, name, phone, email, event_type, message, source, page, device, country, kind, status, notified, chatted, created_at
+     FROM web_enquiries ORDER BY id DESC LIMIT 500`
+  ).all();
+  return json({ enquiries: results || [], count: (results || []).length });
 }
 
 // ─── Admin: view leads (view-only, no export endpoint) ──────

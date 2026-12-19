@@ -19,6 +19,7 @@ export default function Contact() {
     if (!form.consent) { toast.error("Please tick the consent box so we can contact you"); return; }
 
     setSubmitting(true);
+    const ref = "MTG-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
 
     // 1) Save as a lead in our system (so we own the lead + can follow up)
     try {
@@ -30,6 +31,8 @@ export default function Contact() {
         message: form.message,
         consent: form.consent,
         source: "website_contact",
+        page: window.location.pathname,
+        ref,
       });
     } catch (err) {
       console.warn("Lead save failed", err);
@@ -43,6 +46,7 @@ export default function Contact() {
       form.email ? `My email: ${form.email}.` : "",
       form.message ? `Event details: ${form.message}` : "",
       "Can you share the available packages?",
+      `(Ref ${ref} · via montageevents.my)`,
     ].filter(Boolean).join(" ");
 
     toast.success("Thanks! Opening WhatsApp with your message…");
