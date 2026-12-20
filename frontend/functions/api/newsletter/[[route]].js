@@ -200,19 +200,39 @@ async function notifyNewEnquiry(env, e) {
     const digits = e.phone.replace(/[^0-9]/g, "");
     const wa = "https://wa.me/" + (digits.startsWith("0") ? "6" + digits : digits);
     const when = new Date(e.now).toLocaleString("en-GB", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" });
-    const row = (k, v) => v ? `<tr><td style="padding:6px 12px 6px 0;color:#777;white-space:nowrap">${k}</td><td style="padding:6px 0;color:#111"><b>${esc(v)}</b></td></tr>` : "";
-    const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px">
-<h2 style="margin:0 0 4px">New website enquiry</h2>
-<p style="margin:0 0 14px;color:#555">This person came from <b>montageevents.my</b>. Their WhatsApp message will contain <b>Ref ${esc(e.ref)}</b>.</p>
-<table style="border-collapse:collapse;font-size:14px">
-${row("Name", e.name)}${row("Phone", e.phone)}${row("Email", e.email)}${row("Event", e.eventType)}${row("Details", e.message)}
-${row("Ref", e.ref)}${row("Came from", SOURCE_LABELS[e.source] || e.source)}${row("Page", e.page)}${row("Device", e.device)}${row("Country", e.country)}${row("Time (MYT)", when)}
-</table>
-<p style="margin:18px 0 0"><a href="${wa}" style="background:#25D366;color:#000;padding:10px 18px;border-radius:20px;text-decoration:none;font-weight:bold">WhatsApp ${esc(e.name)}</a></p>
-</div>`;
+    const row = (k, v) => v ? `<tr>
+<td style="padding:10px 16px 10px 0;border-top:1px solid #eceef2;color:#6b7280;font-size:13px;width:110px;vertical-align:top">${k}</td>
+<td style="padding:10px 0;border-top:1px solid #eceef2;color:#111827;font-size:15px;font-weight:600;vertical-align:top">${esc(v)}</td></tr>` : "";
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f4f8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f8;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif">
+<tr><td style="background:#0A0A14;padding:22px 28px">
+  <div style="color:#00F0FF;font-size:11px;letter-spacing:3px;font-weight:bold">MONTAGE EVENTS</div>
+  <div style="color:#ffffff;font-size:22px;font-weight:bold;margin-top:6px">New website enquiry</div>
+</td></tr>
+<tr><td style="padding:24px 28px 8px">
+  <div style="font-size:20px;font-weight:bold;color:#111827">${esc(e.name)}</div>
+  <div style="font-size:15px;color:#374151;margin-top:4px">${esc(e.phone)}${e.eventType ? " &nbsp;&middot;&nbsp; " + esc(e.eventType) : ""}</div>
+  <div style="margin-top:14px;display:inline-block;background:#eef9ff;border:1px solid #bfe7f5;color:#0b5b73;border-radius:8px;padding:6px 12px;font-size:13px">
+    WhatsApp reference: <b style="letter-spacing:1px">${esc(e.ref)}</b>
+  </div>
+</td></tr>
+<tr><td style="padding:8px 28px 4px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px">
+  ${row("Details", e.message)}${row("Email", e.email)}${row("Came from", SOURCE_LABELS[e.source] || e.source)}${row("Page", e.page)}${row("Device", e.device)}${row("Country", e.country)}${row("Time (MYT)", when)}
+  </table>
+</td></tr>
+<tr><td align="center" style="padding:20px 28px 30px">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#25D366" style="border-radius:999px">
+    <a href="${wa}" style="display:inline-block;padding:14px 32px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:20px;font-weight:bold;color:#06210f;text-decoration:none;border-radius:999px">WhatsApp ${esc(e.name)}</a>
+  </td></tr></table>
+  <div style="margin-top:14px;font-size:12px;color:#9ca3af">Their chat to you will include "${esc(e.ref)}". Paste it in Admin &rarr; Newsletter &rarr; WhatsApp clicks to mark them as messaged.</div>
+</td></tr>
+</table></td></tr></table></body></html>`;
     const ok = await sendGmail(env, token, {
       to,
-      subject: `New website enquiry: ${e.name}${e.eventType ? " – " + e.eventType : ""} (${e.ref})`,
+      subject: `New website enquiry: ${e.name}${e.eventType ? " - " + e.eventType : ""} (${e.ref})`,
       html,
     });
     if (ok && e.rowId) await env.DB.prepare(`UPDATE web_enquiries SET notified=1 WHERE id=?`).bind(e.rowId).run();
@@ -369,12 +389,21 @@ You're receiving this because you subscribed or visited us at an event.</p>
 }
 
 // ─── Gmail send (multi-recipient BCC) ───────────────────────
+// RFC 2047: non-ASCII characters in a subject must be encoded or Gmail shows them garbled
+function encodeSubject(s) {
+  if (/^[\x20-\x7e]*$/.test(s)) return s;
+  const bytes = new TextEncoder().encode(s);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return `=?UTF-8?B?${btoa(bin)}?=`;
+}
+
 async function sendGmail(env, token, msg) {
   const headers =
     `From: Montage Events <${env.GMAIL_SENDER}>\r\n` +
     `To: ${msg.to}\r\n` +
     (msg.bcc && msg.bcc.length ? `Bcc: ${msg.bcc.join(", ")}\r\n` : "") +
-    `Subject: ${msg.subject}\r\n` +
+    `Subject: ${encodeSubject(msg.subject)}\r\n` +
     `MIME-Version: 1.0\r\n` +
     `Content-Type: text/html; charset=UTF-8\r\n\r\n`;
   const raw = b64urlFromString(headers + msg.html);
