@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Loader2, Plus, Trash2, Link2, CheckCircle2, Package } from "lucide-react";
 
@@ -19,8 +20,8 @@ const BASE_PACKAGES = [
 const blankItem = () => ({ name: "", price: "", description: "" });
 
 export default function AdminCustomPackagePage() {
-  const [adminKey, setAdminKey] = useState("");
-  const [authed, setAuthed] = useState(false);
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(() => !!getAdminKey());
   const [authError, setAuthError] = useState("");
 
   const [name, setName] = useState("");
@@ -38,6 +39,7 @@ export default function AdminCustomPackagePage() {
 
   const login = () => {
     if (!adminKey.trim()) { setAuthError("Enter your admin key."); return; }
+    saveAdminKey(adminKey);
     setAuthed(true); setAuthError("");
   };
 

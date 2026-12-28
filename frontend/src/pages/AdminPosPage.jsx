@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { getAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Loader2, CheckCircle2, ArrowLeft, Plus, Minus, Trash2, QrCode, Send, UserPlus, Trophy, Phone, MessageCircle, Receipt, Download, Copy } from "lucide-react";
 
@@ -18,8 +19,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const money = (n) => Number(n || 0).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function AdminPosPage() {
-  const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem("montage_admin_key") || "");
-  const [authed, setAuthed] = useState(!!sessionStorage.getItem("montage_admin_key"));
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(!!getAdminKey());
   const [authError, setAuthError] = useState("");
 
   const [screen, setScreen] = useState("details"); // details | pay | done | players | sales

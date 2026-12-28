@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Loader2, Send, Eye, Lock, Users, Image as ImageIcon, CheckCircle2, Mail, Phone } from "lucide-react";
 
 const API = "/api";
 
 export default function AdminNewsletterPage() {
-  const [adminKey, setAdminKey] = useState("");
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
   const [authed, setAuthed] = useState(false);
   const [count, setCount] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -32,11 +33,15 @@ export default function AdminNewsletterPage() {
       const { data } = await axios.get(`${API}/newsletter/admin/list`, authHeaders);
       setCount(data.count);
       setAuthed(true);
+      saveAdminKey(adminKey);
       loadLeads();
     } catch (e) {
+      if (e?.response?.status === 401) clearAdminKey();
       setAuthError(e?.response?.status === 401 ? "Wrong admin key." : "Could not connect. Try again.");
     }
   };
+
+  useEffect(() => { if (adminKey) login(); /* eslint-disable-next-line */ }, []);
 
   const doPreview = async () => {
     setBusy("preview"); setResult(null);

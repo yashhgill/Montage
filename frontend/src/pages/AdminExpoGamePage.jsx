@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Loader2, Trophy, Users, RotateCcw, Flame } from "lucide-react";
 
@@ -103,7 +104,7 @@ function useKioskViewport() {
 
 export default function AdminExpoGamePage() {
   useKioskViewport();
-  const [adminKey, setAdminKey] = useState("");
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
   const [authed, setAuthed] = useState(false);
   const [authError, setAuthError] = useState("");
   const [issued, setIssued] = useState(null);
@@ -152,11 +153,15 @@ export default function AdminExpoGamePage() {
       const { data } = await axios.get(`${API}/expo/admin/list`, authHeaders);
       setIssued(data.count);
       setAuthed(true);
+      saveAdminKey(adminKey);
       loadBoard(adminKey);
     } catch (e) {
+      if (e?.response?.status === 401) clearAdminKey();
       setAuthError(e?.response?.status === 401 ? "Wrong admin key." : "Could not connect.");
     }
   };
+
+  useEffect(() => { if (adminKey) login(); /* eslint-disable-next-line */ }, []);
 
   const stopLoops = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);

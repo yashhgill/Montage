@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { getAdminKey } from "../lib/adminKey";
 import {
   Lock, ImageIcon, Upload, RotateCcw, CheckCircle2,
   ChevronDown, ChevronUp, Loader2, Film, X
@@ -40,8 +41,8 @@ const ALL_SLOTS = buildSlots();
 const SECTIONS = [...new Set(ALL_SLOTS.map((s) => s.section))];
 
 export default function AdminSitePhotosPage() {
-  const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem("montage_admin_key") || "");
-  const [authed, setAuthed] = useState(!!sessionStorage.getItem("montage_admin_key"));
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(!!getAdminKey());
   const [authError, setAuthError] = useState("");
   const [overrides, setOverrides] = useState({});
   const [loading, setLoading] = useState(true);

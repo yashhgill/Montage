@@ -1,11 +1,12 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Users, Heart, RefreshCw, Settings, Upload, Check } from "lucide-react";
 
 const API = "/api";
 
 export default function AdminPhotoboothPage() {
-  const [adminKey, setAdminKey] = useState("");
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
   const [authed, setAuthed] = useState(false);
   const [authError, setAuthError] = useState("");
   const [entries, setEntries] = useState([]);
@@ -26,11 +27,14 @@ export default function AdminPhotoboothPage() {
       const cfg = await axios.get(`${API}/photobooth/config`);
       setSettings({ couple_names: cfg.data.couple_names, capture_mode: cfg.data.capture_mode || "dslr" });
       setQrPreview(cfg.data.duitnow_qr_url || "");
-      setAuthed(true); setAuthError("");
+      setAuthed(true); setAuthError(""); saveAdminKey(adminKey);
     } catch (e) {
+      if (e?.response?.status === 401) clearAdminKey();
       setAuthError(e?.response?.status === 401 ? "Wrong admin key." : "Could not connect.");
     } finally { setLoading(false); }
   };
+
+  useEffect(() => { if (adminKey) load(); /* eslint-disable-next-line */ }, []);
 
   const saveSettings = async () => {
     setSaveMsg("");

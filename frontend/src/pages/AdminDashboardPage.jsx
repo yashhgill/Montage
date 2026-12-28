@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey, hasRememberedKey } from "../lib/adminKey";
 import { useNavigate } from "react-router-dom";
 import {
   Lock, FileText, Package, Gamepad2, Mail, Camera, LayoutDashboard, ExternalLink, ChevronRight, Image, ClipboardList, QrCode, BarChart3
@@ -93,18 +94,17 @@ const PUBLIC_LINKS = [
   { title: "Photobooth Kiosk", path: "/photobooth", description: "Guest kiosk (for events)" },
 ];
 
-const ADMIN_KEY_STORAGE = "montage_admin_key";
 
 export default function AdminDashboardPage() {
-  const [key, setKey] = useState("");
-  const [authed, setAuthed] = useState(false);
+  const [key, setKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(() => !!getAdminKey());
+  const [remember, setRemember] = useState(() => hasRememberedKey());
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
   const login = () => {
     if (!key.trim()) { setError("Enter your admin key."); return; }
-    // Store key in sessionStorage so child pages can optionally pre-fill
-    sessionStorage.setItem(ADMIN_KEY_STORAGE, key.trim());
+    saveAdminKey(key, remember);
     setAuthed(true);
     setError("");
   };
@@ -135,6 +135,10 @@ export default function AdminDashboardPage() {
               autoFocus
               className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-4 py-3 text-sm outline-none focus:border-neon-cyan"
             />
+            <label className="mt-3 flex items-center gap-2 text-xs text-white/55 cursor-pointer select-none">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[#00F0FF]" />
+              Keep me signed in on this device (30 days)
+            </label>
             {error && <p className="mt-2 text-xs text-neon-pink">{error}</p>}
             <button
               onClick={login}
@@ -161,7 +165,7 @@ export default function AdminDashboardPage() {
             </span>
           </div>
           <button
-            onClick={() => { sessionStorage.removeItem(ADMIN_KEY_STORAGE); setAuthed(false); setKey(""); }}
+            onClick={() => { clearAdminKey(); setAuthed(false); setKey(""); setRemember(false); }}
             className="text-xs text-white/35 hover:text-white/60 transition-colors"
           >
             Sign out

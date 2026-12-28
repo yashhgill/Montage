@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { getAdminKey, saveAdminKey, clearAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Loader2, Send, CheckCircle2, XCircle, FileText, Plus, Trash2, Eye, Building2, User } from "lucide-react";
 
@@ -7,8 +8,8 @@ const DEFAULT_SLOTS = ["Morning (10am - 2pm)", "Afternoon (2pm - 6pm)", "Evening
 const blankItem = () => ({ heading: "", details: "", rate: "", qty: "" });
 
 export default function AdminInvoicePage() {
-  const [adminKey, setAdminKey] = useState("");
-  const [authed, setAuthed] = useState(false);
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(() => !!getAdminKey());
   const [authError, setAuthError] = useState("");
   const [slots, setSlots] = useState(DEFAULT_SLOTS);
 
@@ -53,6 +54,7 @@ export default function AdminInvoicePage() {
 
   const login = () => {
     if (!adminKey.trim()) { setAuthError("Enter your admin key."); return; }
+    saveAdminKey(adminKey);
     setAuthed(true); setAuthError("");
   };
 

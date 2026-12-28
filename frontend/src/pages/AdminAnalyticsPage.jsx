@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getAdminKey } from "../lib/adminKey";
 import { Link } from "react-router-dom";
 import { Lock, RefreshCw, Users, Eye, MousePointerClick, CalendarCheck, ArrowLeft } from "lucide-react";
 
@@ -56,7 +57,7 @@ function Columns({ title, data, labelFn }) {
 }
 
 export default function AdminAnalyticsPage() {
-  const [key, setKey] = useState(() => { try { return sessionStorage.getItem("montage_admin_key") || ""; } catch { return ""; } });
+  const [key, setKey] = useState(() => { try { return getAdminKey(); } catch { return ""; } });
   const [authed, setAuthed] = useState(false);
   const [days, setDays] = useState(30);
   const [data, setData] = useState(null);

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { getAdminKey } from "../lib/adminKey";
 import axios from "axios";
 import { Lock, Loader2, Send, CheckCircle2, XCircle, FileText, Plus, Trash2, Eye, Building2, User } from "lucide-react";
 
@@ -6,8 +7,8 @@ const API = "/api";
 const blankItem = () => ({ heading: "", details: "", rate: "", qty: "" });
 
 export default function AdminQuotationPage() {
-  const [adminKey, setAdminKey] = useState(() => sessionStorage.getItem("montage_admin_key") || "");
-  const [authed, setAuthed] = useState(!!sessionStorage.getItem("montage_admin_key"));
+  const [adminKey, setAdminKey] = useState(() => getAdminKey());
+  const [authed, setAuthed] = useState(!!getAdminKey());
   const [authError, setAuthError] = useState("");
 
   const [clientType, setClientType] = useState("individual");
