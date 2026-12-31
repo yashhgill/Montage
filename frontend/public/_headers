@@ -5,6 +5,10 @@
 /pos/*
   Cache-Control: no-cache
 
+# Hashed build files never change, so browsers (Safari especially) can skip re-checking them
+/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff

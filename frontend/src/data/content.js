@@ -286,7 +286,7 @@ export const galleryPhotos = [
 // ─────────────────────────────────────────────────────────────
 // CLIENT LOGOS
 // ─────────────────────────────────────────────────────────────
-const LOGO_BASE = `${R2}/logos`;
+const LOGO_BASE = `${IMG}/logos`; // resized + cached through /img (the raw R2 originals were large and slow on first load)
 
 export const clientLogos = [
   { name: "DoubleTree by Hilton KL", file: "doubletree.png" },
@@ -320,7 +320,8 @@ export const clientLogos = [
   { name: "Sailajah Group", file: "sailajah-group.png" },
 ].map((c) => ({
   ...c,
-  url: c.url || (c.file ? `${LOGO_BASE}/${c.file}` : null),
+  url: c.url || (c.file ? `${LOGO_BASE}/${c.file}?w=360` : null),
+  srcSet: c.file ? `${LOGO_BASE}/${c.file}?w=360 360w, ${LOGO_BASE}/${c.file}?w=600 600w` : undefined,
 }));
 
 export const eventTypes = [
