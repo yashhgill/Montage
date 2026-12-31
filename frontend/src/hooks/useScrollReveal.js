@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 export function useScrollReveal(options = {}) {
   const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() => typeof window !== "undefined" && (window.matchMedia("(max-width: 767px)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches));
 
   useEffect(() => {
     const el = ref.current;

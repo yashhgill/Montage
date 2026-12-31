@@ -13,7 +13,7 @@ const ACCENT_HEX = {
 };
 
 function ServiceCard({ s, idx, onOpen }) {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   const ref = useRef(null);
   const cardRef = useRef(null);
 

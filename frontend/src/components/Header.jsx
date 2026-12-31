@@ -19,8 +19,10 @@ export default function Header() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 28);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
+    onScroll(); // Safari/Chrome restore the scroll position on reload, so check straight away
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pageshow", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("pageshow", onScroll); };
   }, []);
 
   // Active section highlight
@@ -38,13 +40,13 @@ export default function Header() {
 
   return (
     <header data-testid="site-header"
-      className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${scrolled ? "py-2.5 bg-black/70 backdrop-blur-xl border-b border-white/10" : "py-4 bg-transparent"}`}>
+      className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 ${scrolled ? "py-2.5 bg-black/70 backdrop-blur-xl border-b border-white/10" : "py-3 md:py-4 bg-black/40 md:bg-transparent"}`}>
       <div className="max-w-7xl mx-auto px-5 md:px-10 flex items-center justify-between gap-6">
         <a href="#top" className="flex items-center gap-3 group" data-testid="brand-link">
           <div className="relative flex items-center justify-center">
             <span className="absolute w-16 h-16 rounded-full bg-yellow-400/20 blur-2xl group-hover:bg-yellow-400/40 transition-all duration-500" />
             <img src={LOGO} alt="Montage Events Logo"
-              className="relative w-16 h-16 object-contain drop-shadow-[0_0_10px_rgba(212,175,55,0.7)] group-hover:drop-shadow-[0_0_18px_rgba(212,175,55,1)] group-hover:scale-105 transition-all duration-300"
+              className="relative w-12 h-12 md:w-16 md:h-16 object-contain drop-shadow-[0_0_10px_rgba(212,175,55,0.7)] group-hover:drop-shadow-[0_0_18px_rgba(212,175,55,1)] group-hover:scale-105 transition-all duration-300"
               style={{ filter: "drop-shadow(0 0 8px rgba(212,175,55,0.6))" }} />
           </div>
         </a>

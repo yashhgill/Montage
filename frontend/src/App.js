@@ -1,27 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { trackPageview, initClickTracking } from "@/lib/analytics";
-import AdminAnalyticsPage from "@/pages/AdminAnalyticsPage";
+const AdminAnalyticsPage = lazy(() => import("@/pages/AdminAnalyticsPage"));
 import { ImageOverridesProvider } from "@/context/ImageOverridesContext";
 import HomePage from "@/pages/HomePage";
 import EnquiryGate from "@/components/EnquiryGate";
-import BookingsPage from "@/pages/BookingsPage";
-import BookingSuccessPage from "@/pages/BookingSuccessPage";
-import AdminNewsletterPage from "@/pages/AdminNewsletterPage";
-import AdminExpoGamePage from "@/pages/AdminExpoGamePage";
-import PhotoboothPage from "@/pages/PhotoboothPage";
-import PhotoboothSharePage from "@/pages/PhotoboothSharePage";
-import AdminPhotoboothPage from "@/pages/AdminPhotoboothPage";
-import AdminInvoicePage from "@/pages/AdminInvoicePage";
-import AdminCustomPackagePage from "@/pages/AdminCustomPackagePage";
-import AdminDashboardPage from "@/pages/AdminDashboardPage";
-import AdminSitePhotosPage from "@/pages/AdminSitePhotosPage";
-import AdminQuotationPage from "@/pages/AdminQuotationPage";
-import AdminPosPage from "@/pages/AdminPosPage";
-import PrivacyPolicyPage from "@/pages/PrivacyPolicyPage";
-import TermsPage from "@/pages/TermsPage";
-import RefundPolicyPage from "@/pages/RefundPolicyPage";
-import CookiePolicyPage from "@/pages/CookiePolicyPage";
+const BookingsPage = lazy(() => import("@/pages/BookingsPage"));
+const BookingSuccessPage = lazy(() => import("@/pages/BookingSuccessPage"));
+const AdminNewsletterPage = lazy(() => import("@/pages/AdminNewsletterPage"));
+const AdminExpoGamePage = lazy(() => import("@/pages/AdminExpoGamePage"));
+const PhotoboothPage = lazy(() => import("@/pages/PhotoboothPage"));
+const PhotoboothSharePage = lazy(() => import("@/pages/PhotoboothSharePage"));
+const AdminPhotoboothPage = lazy(() => import("@/pages/AdminPhotoboothPage"));
+const AdminInvoicePage = lazy(() => import("@/pages/AdminInvoicePage"));
+const AdminCustomPackagePage = lazy(() => import("@/pages/AdminCustomPackagePage"));
+const AdminDashboardPage = lazy(() => import("@/pages/AdminDashboardPage"));
+const AdminSitePhotosPage = lazy(() => import("@/pages/AdminSitePhotosPage"));
+const AdminQuotationPage = lazy(() => import("@/pages/AdminQuotationPage"));
+const AdminPosPage = lazy(() => import("@/pages/AdminPosPage"));
+const PrivacyPolicyPage = lazy(() => import("@/pages/PrivacyPolicyPage"));
+const TermsPage = lazy(() => import("@/pages/TermsPage"));
+const RefundPolicyPage = lazy(() => import("@/pages/RefundPolicyPage"));
+const CookiePolicyPage = lazy(() => import("@/pages/CookiePolicyPage"));
 
 function Tracker() {
   const { pathname } = useLocation();
@@ -46,6 +46,7 @@ function App() {
       <ImageOverridesProvider>
       <Tracker />
       <EnquiryGate />
+      <Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/bookings" element={<BookingsPage />} />
@@ -67,6 +68,7 @@ function App() {
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
         <Route path="/cookies" element={<CookiePolicyPage />} />
       </Routes>
+      </Suspense>
       </ImageOverridesProvider>
     </BrowserRouter>
   );

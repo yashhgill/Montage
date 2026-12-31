@@ -157,7 +157,7 @@ function ContactRow({ icon, label, value, href, testId }) {
     </div>
   );
   if (href) {
-    return <a href={href} target="_blank" rel="noopener noreferrer" data-testid={testId}>{inner}</a>;
+    return <a href={href} target="_blank" rel="noopener noreferrer" data-testid={testId} className="block">{inner}</a>;
   }
   return <div data-testid={testId}>{inner}</div>;
 }
