@@ -26,6 +26,16 @@ import CookiePolicyPage from "@/pages/CookiePolicyPage";
 function Tracker() {
   const { pathname } = useLocation();
   useEffect(() => { trackPageview(pathname); }, [pathname]);
+  // Every page used to share the homepage canonical, so Google treated /bookings and the
+  // policy pages as duplicates of "/". Point the canonical at the page's own address.
+  useEffect(() => {
+    try {
+      let link = document.querySelector('link[rel="canonical"]');
+      if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
+      const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/";
+      link.href = "https://montageevents.my" + path;
+    } catch { /* ignore */ }
+  }, [pathname]);
   useEffect(() => initClickTracking(), []);
   return null;
 }
