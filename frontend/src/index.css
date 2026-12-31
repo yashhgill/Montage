@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;500;600;700;800;900&family=Outfit:wght@200;300;400;500;600;700;800&family=Boogaloo&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -319,20 +318,15 @@ main section:not(#top), footer { content-visibility: auto; contain-intrinsic-siz
     .hero-orb-3 { display: none; }
 }
 
-/* ─── Phone layout: centred, balanced headings and hero ───── */
+/* ─── Phone layout: left-aligned, sized so the wide display font never overflows ───── */
 @media (max-width: 767px) {
-  #top > div.relative.z-10 { text-align: center; }
-  #top [data-testid="hero-title"] { text-wrap: balance; }
-  #top div.flex.flex-wrap { flex-direction: column; align-items: center; gap: 0.75rem; }
-  #top [data-testid^="hero-cta"] { width: 100%; max-width: 320px; justify-content: center; }
-  #top div.grid.grid-cols-3 { margin-left: auto; margin-right: auto; text-align: center; justify-items: center; }
-
-  #services h2, #clients h2, #experience h2, #gallery h2, #about h2, #contact h2 {
-    text-align: center; text-wrap: balance; margin-left: auto; margin-right: auto;
-  }
-  section p:has(+ h2) { text-align: center; }
-  #services [data-testid$="kicker"], #clients [data-testid$="kicker"], #experience [data-testid$="kicker"], #gallery [data-testid$="kicker"] { text-align: center; }
-  #contact h2 + div { margin-left: auto; margin-right: auto; }
-  #contact h2 + div + p { text-align: center; margin-left: auto; margin-right: auto; }
-  #clients .max-w-7xl.mb-10 { text-align: center; }
+  #top { padding-left: 1.25rem; padding-right: 1.25rem; }
+  #top [data-testid="hero-title"] { font-size: clamp(1.55rem, 7.4vw, 2.3rem); line-height: 1.02; overflow-wrap: anywhere; }
+  #top div.flex.flex-wrap { flex-direction: column; align-items: stretch; gap: 0.75rem; margin-top: 1.75rem; }
+  #top [data-testid^="hero-cta"] { width: 100%; justify-content: center; padding-top: 0.95rem; padding-bottom: 0.95rem; }
+  #top div.grid.grid-cols-3 { margin-top: 2.25rem; column-gap: 0.75rem; }
+  #top div.grid.grid-cols-3 > div { min-width: 0; }
+  #top div.grid.grid-cols-3 p:first-child { font-size: 1.4rem; }
+  #top div.grid.grid-cols-3 p:last-child { letter-spacing: 0.08em; line-height: 1.35; overflow-wrap: anywhere; }
+  section h2 { overflow-wrap: anywhere; }
 }
